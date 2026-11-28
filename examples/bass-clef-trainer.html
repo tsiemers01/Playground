@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Bassschlüssel-Trainer</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --ok: #4ade80;
+      --err: #f87171;
+      --accent: #60a5fa;
+      --grid: #2d3a4f;
+      --btn: #243147;
+      --btn-border: #33415c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.25rem 1rem 3rem;
+      line-height: 1.5;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.25rem; }
+
+    .card {
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 1.25rem 1.25rem 1.5rem;
+      max-width: 780px;
+      margin: 0 auto;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--btn);
+      border: 1px solid var(--btn-border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .seg button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 0.45rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      min-height: 40px;
+    }
+
+    .seg button.active { background: var(--accent); color: #0f1419; font-weight: 600; }
+
+    .staff-wrap {
+      background: #131c29;
+      border: 1px solid var(--grid);
+      border-radius: 10px;
+      padding: 0.5rem;
+      margin-bottom: 0.9rem;
+    }
+
+    svg { display: block; width: 100%; height: auto; }
+
+    #feedback {
+      min-height: 1.6rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 0.9rem;
+      text-align: center;
+    }
+
+    #feedback.ok { color: var(--ok); }
+    #feedback.err { color: var(--err); }
+    #feedback.info { color: var(--muted); font-weight: 400; }
+
+    .actions { display: flex; gap: 0.6rem; margin-bottom: 1rem; flex-wrap: wrap; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--btn-border);
+      background: var(--btn);
+      color: var(--text);
+      border-radius: 10px;
+      min-height: 52px;
+      padding: 0.6rem 1.1rem;
+      font-size: 1rem;
+      cursor: pointer;
+      user-select: none;
+      flex: 1 1 auto;
+    }
+
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #0f1419; font-weight: 700; }
+    .btn:active { transform: scale(0.97); }
+
+    .answers {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .answers button {
+      appearance: none;
+      border: 1px solid var(--btn-border);
+      background: var(--btn);
+      color: var(--text);
+      border-radius: 10px;
+      min-height: 60px;
+      font-size: 1.35rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .answers button:active { transform: scale(0.95); }
+    .answers button.correct { background: var(--ok); border-color: var(--ok); color: #0f1419; opacity: 1; }
+    .answers button.wrong { background: var(--err); border-color: var(--err); color: #0f1419; opacity: 1; }
+    .answers button:disabled { opacity: 0.55; cursor: default; }
+
+    .score {
+      display: flex;
+      gap: 1.25rem;
+      justify-content: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .score strong { color: var(--text); }
+
+    details {
+      margin-top: 1.25rem;
+      border-top: 1px solid var(--grid);
+      padding-top: 0.9rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    summary { cursor: pointer; color: var(--text); font-weight: 600; }
+    details p { margin-top: 0.5rem; }
+    details .lines { color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Bassschlüssel-Trainer</h1>
+  <p class="subtitle">Eine Note wird angezeigt und kurz angespielt &ndash; du nennst ihren Namen. Optimiert f&uuml;r das iPad.</p>
+
+  <div class="card">
+    <div class="controls">
+      <span class="seg" role="group" aria-label="Modus">
+        <button id="modeBoth" class="active" type="button">Notenbild + Ton</button>
+        <button id="modeAudio" type="button">Nur Ton</button>
+      </span>
+      <span class="seg" role="group" aria-label="Notennamen">
+        <button id="langDe" class="active" type="button">Deutsch (H)</button>
+        <button id="langEn" type="button">English (B)</button>
+      </span>
+    </div>
+
+    <div class="staff-wrap">
+      <svg id="staff" viewBox="0 0 340 96" role="img" aria-label="Notenlinien mit Bassschlüssel">
+        <g stroke="#e7ecf3" stroke-width="2">
+          <line x1="20" y1="25" x2="320" y2="25" />
+          <line x1="20" y1="35" x2="320" y2="35" />
+          <line x1="20" y1="45" x2="320" y2="45" />
+          <line x1="20" y1="55" x2="320" y2="55" />
+          <line x1="20" y1="65" x2="320" y2="65" />
+        </g>
+        <path id="clef" fill="none" stroke="#e7ecf3" stroke-width="3.4" stroke-linecap="round"
+              d="M 45 23.5 C 38 19.5 29.5 21.5 28.3 28.5 C 27.2 35 31.5 38.5 37.5 37.8 C 41.5 37.3 43 34.5 41.3 32 C 39.8 29.8 36 29.8 34.6 31.8" />
+        <circle cx="50.5" cy="30.6" r="2.7" fill="#e7ecf3" />
+        <circle cx="50.5" cy="39.4" r="2.7" fill="#e7ecf3" />
+        <g id="noteLayer"></g>
+      </svg>
+    </div>
+
+    <p id="feedback" class="info">Tippe auf &bdquo;Neue Note&ldquo;, um zu starten.</p>
+
+    <div class="actions">
+      <button class="btn primary" id="btnNew" type="button">&#9654; Neue Note</button>
+      <button class="btn" id="btnReplay" type="button">&#128257; Nochmal anh&ouml;ren</button>
+    </div>
+
+    <div class="answers" id="answers"></div>
+
+    <div class="score">
+      <span>Richtig: <strong id="scoreRight">0</strong></span>
+      <span>Falsch: <strong id="scoreWrong">0</strong></span>
+      <span>Serie: <strong id="scoreStreak">0</strong></span>
+    </div>
+
+    <details>
+      <summary>Merks&auml;tze f&uuml;r den Bassschl&uuml;ssel</summary>
+      <p id="hintText"></p>
+      <p>Tipp: Datei auf das iPad &uuml;bertragen (z.&nbsp;B. AirDrop oder iCloud Drive), in Safari &ouml;ffnen und &uuml;ber &bdquo;Zum Home-Bildschirm hinzuf&uuml;gen&ldquo; als App speichern.</p>
+    </details>
+  </div>
+
+  <script>
+    // Noten im Bassschlüssel: pos = Position in Halblinien-Schritten ab der untersten Linie (0 = G2)
+    const NOTES = [
+      { pos: -2, de: "E", en: "E", oct: 2, freq: 82.41 },
+      { pos: -1, de: "F", en: "F", oct: 2, freq: 87.31 },
+      { pos: 0,  de: "G", en: "G", oct: 2, freq: 98.00 },
+      { pos: 1,  de: "A", en: "A", oct: 2, freq: 110.00 },
+      { pos: 2,  de: "H", en: "B", oct: 2, freq: 123.47 },
+      { pos: 3,  de: "C", en: "C", oct: 3, freq: 130.81 },
+      { pos: 4,  de: "D", en: "D", oct: 3, freq: 146.83 },
+      { pos: 5,  de: "E", en: "E", oct: 3, freq: 164.81 },
+      { pos: 6,  de: "F", en: "F", oct: 3, freq: 174.61 },
+      { pos: 7,  de: "G", en: "G", oct: 3, freq: 196.00 },
+      { pos: 8,  de: "A", en: "A", oct: 3, freq: 220.00 },
+      { pos: 9,  de: "H", en: "B", oct: 3, freq: 246.94 },
+      { pos: 10, de: "C", en: "C", oct: 4, freq: 261.63 }
+    ];
+
+    const LINE_Y = 65;   // y-Koordinate der untersten Notenlinie (pos 0)
+    const STEP = 5;      // y-Abstand pro Halblinien-Schritt
+    const NOTE_X = 170;  // x-Position der Note
+    const INK = "#e7ecf3";
+    const ACCENT = "#60a5fa";
+
+    let mode = "both";   // "both" = Notenbild + Ton, "audio" = nur Ton
+    let lang = "de";
+    let current = null;
+    let answered = false;
+    let lastIdx = -1;
+    const score = { right: 0, wrong: 0, streak: 0 };
+
+    const noteLayer = document.getElementById("noteLayer");
+    const feedback = document.getElementById("feedback");
+    const answersEl = document.getElementById("answers");
+    const hintText = document.getElementById("hintText");
+
+    const HINTS = {
+      de: 'Linien (von unten): <span class="lines">G &ndash; H &ndash; D &ndash; F &ndash; A</span> (&bdquo;Gro&szlig;e Hunde denken froh, ach&ldquo;)<br />R&auml;ume (von unten): <span class="lines">A &ndash; C &ndash; E &ndash; G</span> (&bdquo;Alle Clowns essen Gulasch&ldquo;)',
+      en: 'Lines (bottom up): <span class="lines">G &ndash; B &ndash; D &ndash; F &ndash; A</span> (&ldquo;Good Boys Do Fine Always&rdquo;)<br />Spaces (bottom up): <span class="lines">A &ndash; C &ndash; E &ndash; G</span> (&ldquo;All Cows Eat Grass&rdquo;)'
+    };
+
+    function noteY(pos) { return LINE_Y - STEP * pos; }
+
+    function renderNote(note, reveal) {
+      if (!note) { noteLayer.innerHTML = ""; return; }
+      if (mode === "audio" && !reveal) {
+        noteLayer.innerHTML = `<text x="${NOTE_X}" y="60" text-anchor="middle" font-size="42" font-weight="700" fill="#8b9cb3">?</text>`;
+        return;
+      }
+      const y = noteY(note.pos);
+      let s = "";
+      if (note.pos <= -2) {
+        for (let p = -2; p >= note.pos; p -= 2) {
+          const ly = noteY(p);
+          s += `<line x1="${NOTE_X - 15}" y1="${ly}" x2="${NOTE_X + 15}" y2="${ly}" stroke="${INK}" stroke-width="2" />`;
+        }
+      }
+      if (note.pos >= 10) {
+        for (let p = 10; p <= note.pos; p += 2) {
+          const ly = noteY(p);
+          s += `<line x1="${NOTE_X - 15}" y1="${ly}" x2="${NOTE_X + 15}" y2="${ly}" stroke="${INK}" stroke-width="2" />`;
+        }
+      }
+      const stemUp = note.pos < 4;
+      const sx = stemUp ? NOTE_X + 6.4 : NOTE_X - 6.4;
+      const sy1 = stemUp ? y - 1.5 : y + 1.5;
+      const sy2 = stemUp ? y - 34 : y + 34;
+      s += `<line x1="${sx}" y1="${sy1}" x2="${sx}" y2="${sy2}" stroke="${INK}" stroke-width="2.2" />`;
+      s += `<ellipse cx="${NOTE_X}" cy="${y}" rx="7" ry="5.2" fill="${ACCENT}" transform="rotate(-18 ${NOTE_X} ${y})" />`;
+      if (reveal) {
+        const name = lang === "de" ? note.de : note.en;
+        s += `<text x="${NOTE_X + 24}" y="${y + 5}" font-size="14" font-weight="700" fill="${ACCENT}">${name}${note.oct}</text>`;
+      }
+      noteLayer.innerHTML = s;
+    }
+
+    let audioCtx = null;
+    function playFreq(freq) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const g2 = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      osc2.type = "sine";
+      osc2.frequency.value = freq * 2;
+      g2.gain.value = 0.22;
+      filter.type = "lowpass";
+      filter.frequency.value = 1400;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.45, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      osc.connect(filter);
+      osc2.connect(g2);
+      g2.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc2.start(t);
+      osc.stop(t + 1.2);
+      osc2.stop(t + 1.2);
+    }
+
+    function pickNote() {
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * NOTES.length);
+      } while (idx === lastIdx && NOTES.length > 1);
+      lastIdx = idx;
+      return NOTES[idx];
+    }
+
+    function letterOf(note) { return lang === "de" ? note.de : note.en; }
+
+    function buildAnswers() {
+      const letters = ["C", "D", "E", "F", "G", "A", lang === "de" ? "H" : "B"];
+      answersEl.innerHTML = "";
+      letters.forEach((l) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = l;
+        b.addEventListener("click", () => answer(l, b));
+        answersEl.appendChild(b);
+      });
+    }
+
+    function newRound() {
+      current = pickNote();
+      answered = false;
+      renderNote(current, false);
+      feedback.className = "info";
+      feedback.textContent = mode === "audio"
+        ? "Du h\u00f6rst eine Note \u2013 wie hei\u00dft sie?"
+        : "Wie hei\u00dft diese Note?";
+      buildAnswers();
+      playFreq(current.freq);
+    }
+
+    function answer(letter, btn) {
+      if (!current || answered) return;
+      answered = true;
+      const correctLetter = letterOf(current);
+      const full = correctLetter + current.oct;
+      Array.from(answersEl.children).forEach((b) => {
+        b.disabled = true;
+        if (b.textContent === correctLetter) b.classList.add("correct");
+      });
+      if (letter === correctLetter) {
+        score.right++;
+        score.streak++;
+        feedback.className = "ok";
+        feedback.textContent = `Richtig! Das war ${full}.`;
+      } else {
+        score.wrong++;
+        score.streak = 0;
+        btn.classList.add("wrong");
+        feedback.className = "err";
+        feedback.textContent = `Leider falsch \u2013 das war ${full}.`;
+      }
+      renderNote(current, true);
+      updateScore();
+    }
+
+    function updateScore() {
+      document.getElementById("scoreRight").textContent = score.right;
+      document.getElementById("scoreWrong").textContent = score.wrong;
+      document.getElementById("scoreStreak").textContent = score.streak;
+    }
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById("modeBoth").classList.toggle("active", m === "both");
+      document.getElementById("modeAudio").classList.toggle("active", m === "audio");
+      if (current) renderNote(current, answered);
+    }
+
+    function setLang(l) {
+      lang = l;
+      document.getElementById("langDe").classList.toggle("active", l === "de");
+      document.getElementById("langEn").classList.toggle("active", l === "en");
+      hintText.innerHTML = HINTS[l];
+      buildAnswers();
+      if (current) renderNote(current, answered);
+    }
+
+    document.getElementById("btnNew").addEventListener("click", newRound);
+    document.getElementById("btnReplay").addEventListener("click", () => { if (current) playFreq(current.freq); });
+    document.getElementById("modeBoth").addEventListener("click", () => setMode("both"));
+    document.getElementById("modeAudio").addEventListener("click", () => setMode("audio"));
+    document.getElementById("langDe").addEventListener("click", () => setLang("de"));
+    document.getElementById("langEn").addEventListener("click", () => setLang("en"));
+
+    document.addEventListener("keydown", (e) => {
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k === "enter" || k === "n") { newRound(); return; }
+      const map = { c: "C", d: "D", e: "E", f: "F", g: "G", a: "A", h: "H", b: "B" };
+      if (map[k]) {
+        const btn = Array.from(answersEl.children).find((b) => b.textContent === map[k]);
+        if (btn) btn.click();
+      }
+    });
+
+    hintText.innerHTML = HINTS.de;
+    buildAnswers();
+    updateScore();
+  </script>
+</body>
+</html>
