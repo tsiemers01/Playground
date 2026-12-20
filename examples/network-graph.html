@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Netzwerkbeziehungen</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --grid: #2d3a4f;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1rem;
+      line-height: 1.5;
+    }
+
+    h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+
+    .card {
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 1rem;
+      max-width: 960px;
+      margin: 0 auto;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    #graph {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      max-height: 70vh;
+      display: block;
+      touch-action: none;
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      align-items: center;
+    }
+
+    .legend .groups { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .legend span { display: flex; align-items: center; gap: 0.4rem; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+    .strength-scale { display: flex; align-items: center; gap: 0.5rem; }
+    .strength-scale svg { display: block; }
+
+    .link { stroke: #8b9cb3; }
+    .node { cursor: grab; touch-action: none; }
+    .node:active { cursor: grabbing; }
+    .node text {
+      fill: var(--text);
+      font-size: 12px;
+      text-anchor: middle;
+      pointer-events: none;
+      paint-order: stroke;
+      stroke: var(--bg);
+      stroke-width: 3px;
+    }
+
+    @media (max-width: 600px) {
+      h1 { font-size: 1.2rem; }
+      .node text { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Netzwerkbeziehungen</h1>
+    <p class="subtitle">Knoten mit dem Finger oder der Maus ziehen. Die Liniendicke zeigt die Stärke der Beziehung (1–10).</p>
+
+    <svg id="graph" role="img" aria-label="Netzwerkgraph mit Knoten und unterschiedlich starken Verbindungen"></svg>
+
+    <div class="legend">
+      <div class="groups" id="group-legend"></div>
+      <div class="strength-scale">
+        <span>schwach</span>
+        <svg width="120" height="24" aria-hidden="true">
+          <line x1="0" y1="12" x2="35" y2="12" stroke="#8b9cb3" stroke-width="1" opacity="0.25" />
+          <line x1="42" y1="12" x2="77" y2="12" stroke="#8b9cb3" stroke-width="4" opacity="0.55" />
+          <line x1="84" y1="12" x2="120" y2="12" stroke="#8b9cb3" stroke-width="8" opacity="0.9" />
+        </svg>
+        <span>stark</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const nodes = [
+      { id: "Anna",   group: "Entwicklung" },
+      { id: "Ben",    group: "Entwicklung" },
+      { id: "Clara",  group: "Entwicklung" },
+      { id: "David",  group: "Design" },
+      { id: "Elena",  group: "Design" },
+      { id: "Felix",  group: "Management" },
+      { id: "Greta",  group: "Management" },
+      { id: "Hassan", group: "Marketing" },
+      { id: "Ida",    group: "Marketing" }
+    ];
+
+    const links = [
+      { source: "Anna",  target: "Ben",    strength: 9 },
+      { source: "Anna",  target: "Clara",  strength: 6 },
+      { source: "Anna",  target: "Felix",  strength: 3 },
+      { source: "Ben",   target: "Clara",  strength: 8 },
+      { source: "Ben",   target: "David",  strength: 4 },
+      { source: "Clara", target: "Elena",  strength: 2 },
+      { source: "David", target: "Elena",  strength: 10 },
+      { source: "David", target: "Hassan", strength: 5 },
+      { source: "Elena", target: "Ida",    strength: 3 },
+      { source: "Felix", target: "Greta",  strength: 7 },
+      { source: "Felix", target: "Hassan", strength: 4 },
+      { source: "Greta", target: "Ida",    strength: 2 },
+      { source: "Hassan", target: "Ida",   strength: 9 },
+      { source: "Clara", target: "Felix",  strength: 1 }
+    ];
+
+    const groupColors = {
+      "Entwicklung": "#60a5fa",
+      "Design": "#c084fc",
+      "Management": "#4ade80",
+      "Marketing": "#fbbf24"
+    };
+
+    const width = 960;
+    const height = 720;
+
+    const svg = d3.select("#graph")
+      .attr("viewBox", `0 0 ${width} ${height}`);
+
+    const link = svg.append("g")
+      .selectAll("line")
+      .data(links)
+      .join("line")
+      .attr("class", "link")
+      .attr("stroke-width", d => 1 + d.strength * 0.8)
+      .attr("stroke-opacity", d => 0.2 + d.strength * 0.07);
+
+    const node = svg.append("g")
+      .selectAll("g")
+      .data(nodes)
+      .join("g")
+      .attr("class", "node")
+      .call(d3.drag()
+        .on("start", dragStarted)
+        .on("drag", dragged)
+        .on("end", dragEnded));
+
+    node.append("circle")
+      .attr("r", 22)
+      .attr("fill", d => groupColors[d.group])
+      .attr("stroke", "var(--bg)")
+      .attr("stroke-width", 2);
+
+    node.append("text")
+      .attr("y", 38)
+      .text(d => d.id);
+
+    node.append("title")
+      .text(d => {
+        const own = links.filter(l => l.source === d.id || l.target === d.id);
+        const strongest = own.reduce((max, l) => Math.max(max, l.strength), 0);
+        return `${d.id} (${d.group})\n${own.length} Verbindungen, stärkste: ${strongest}`;
+      });
+
+    const simulation = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(links).id(d => d.id).distance(d => 220 - d.strength * 12))
+      .force("charge", d3.forceManyBody().strength(-450))
+      .force("center", d3.forceCenter(width / 2, height / 2))
+      .force("collide", d3.forceCollide(48))
+      .on("tick", ticked);
+
+    function ticked() {
+      link
+        .attr("x1", d => d.source.x)
+        .attr("y1", d => d.source.y)
+        .attr("x2", d => d.target.x)
+        .attr("y2", d => d.target.y);
+
+      node.attr("transform", d => `translate(${d.x},${d.y})`);
+    }
+
+    function dragStarted(event, d) {
+      if (!event.active) simulation.alphaTarget(0.25).restart();
+      d.fx = d.x;
+      d.fy = d.y;
+    }
+
+    function dragged(event, d) {
+      d.fx = event.x;
+      d.fy = event.y;
+    }
+
+    function dragEnded(event, d) {
+      if (!event.active) simulation.alphaTarget(0);
+      d.fx = null;
+      d.fy = null;
+    }
+
+    const groupLegend = d3.select("#group-legend");
+    Object.entries(groupColors).forEach(([name, color]) => {
+      const item = groupLegend.append("span");
+      item.append("span").attr("class", "dot").style("background", color);
+      item.append("span").text(name);
+    });
+  </script>
+</body>
+</html>
